@@ -198,6 +198,21 @@ fn move_object_by(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Object]
     }
 }
 
+fn player_move_or_attack(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Object]) {
+    let x = objects[PLAYER].x + dx;
+    let y = objects[PLAYER].y + dy;
+    let target_id = objects.iter().position(|object| object.pos() == (x, y));
+
+    match target_id {
+        Some(target_id) => {
+            println!("attacking {}", objects[target_id].name);
+        },
+        None => {
+            move_object_by(PLAYER, dx, dy, map, objects);
+        }
+    }
+}
+
 fn make_map(objects: &mut Vec<Object>) -> Map {
     let mut map = vec![vec![Tile::wall(); MAP_HEIGHT as usize]; MAP_WIDTH as usize];
     let mut rooms = vec![];
@@ -250,19 +265,19 @@ fn handle_keys(tcod: &mut Tcod, game: &Game, objects: &mut Vec<Object>) -> Playe
     let player_alive = objects[PLAYER].alive;
     match (key, key.text(), player_alive) {
         (Key { code: Up, .. }, _, true) => {
-            move_object_by(PLAYER, 0, -1, &game.map, objects);
+            player_move_or_attack(PLAYER, 0, -1, &game.map, objects);
             TookTurn
         },
         (Key { code: Down, .. }, _, true) => {
-            move_object_by(PLAYER, 0, 1, &game.map, objects);
+            player_move_or_attack(PLAYER, 0, 1, &game.map, objects);
             TookTurn
         },
         (Key { code: Left, .. }, _, true) => {
-            move_object_by(PLAYER, -1, 0, &game.map, objects);
+            player_move_or_attack(PLAYER, -1, 0, &game.map, objects);
             TookTurn
         },
         (Key { code: Right, .. }, _, true) => {
-            move_object_by(PLAYER, 1, 0, &game.map, objects);
+            player_move_or_attack(PLAYER, 1, 0, &game.map, objects);
             TookTurn
         },
 
@@ -377,7 +392,7 @@ fn main() {
 
         if objects[PLAYER].alive && player_action != PlayerAction::DidntTakeTurn {
             for object in &objects {
-                if eq(object, &objects[PLAYER]) {
+                if !eq(object, &objects[PLAYER]) {
                     println!("The {} growls!", object.name);
                 }
             }
