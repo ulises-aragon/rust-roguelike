@@ -1,20 +1,20 @@
 use std::cmp;
-use std::ptr::eq;
 use rand::Rng;
 use tcod::colors::*;
 use tcod::console::*;
 use tcod::map::{FovAlgorithm, Map as FovMap};
+use tcod::input::{self, Event, Key, Mouse};
 
 const SCREEN_WIDTH: i32 = 80;
 const SCREEN_HEIGHT: i32 = 50;
 const FPS: i32 = 20;
 
 const MAP_WIDTH: i32 = 80;
-const MAP_HEIGHT: i32 = 45;
-const COLOR_DARK_WALL: Color = Color { r: 45, g: 24, b: 61 };
-const COLOR_LIGHT_WALL: Color = Color { r: 112, g: 34, b: 59 };
-const COLOR_DARK_GROUND: Color = Color { r: 94, g: 68, b: 115 };
-const COLOR_LIGHT_GROUND: Color = Color { r: 163, g: 65, b: 110 };
+const MAP_HEIGHT: i32 = 43;
+const COLOR_DARK_WALL: Color = Color { r: 20, g: 10, b: 28 };
+const COLOR_LIGHT_WALL: Color = Color { r: 45, g: 24, b: 61 };
+const COLOR_DARK_GROUND: Color = Color { r: 42, g: 30, b: 51 };
+const COLOR_LIGHT_GROUND: Color = Color { r: 94, g: 68, b: 115 };
 
 const ROOM_MAX_SIZE: i32 = 10;
 const ROOM_MIN_SIZE: i32 = 6;
@@ -27,10 +27,31 @@ const FOV_ALGORITHM: FovAlgorithm = FovAlgorithm::Basic;
 const FOV_LIGHT_WALLS: bool = true;
 const TORCH_RADIUS: i32 = 10;
 
+const PANEL_HEIGHT: i32 = 7;
+const PANEL_Y: i32 = SCREEN_HEIGHT - PANEL_HEIGHT;
+const HP_BAR_WIDTH: i32 = 20;
+const MSG_X: i32 = HP_BAR_WIDTH + 2;
+const MSG_WIDTH: i32 = SCREEN_WIDTH - HP_BAR_WIDTH - 2;
+const MSG_HEIGHT: usize = PANEL_HEIGHT as usize - 1;
+
+fn mut_two<T>(first_index: usize, second_index: usize, items: &mut [T]) -> (&mut T, &mut T) {
+    assert!(first_index != second_index);
+    let split_at_index = cmp::max(first_index, second_index);
+    let (first_slice, second_slice) = items.split_at_mut(split_at_index);
+    if first_index < second_index {
+        (&mut first_slice[first_index], &mut second_slice[0])
+    } else {
+        (&mut second_slice[0], &mut first_slice[second_index])
+    }
+}
+
 struct Tcod {
     root: Root,
     con: Offscreen,
+    panel: Offscreen,
     fov: FovMap,
+    key: Key,
+    mouse: Mouse,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -90,6 +111,55 @@ impl Rect {
     }
 }
 
+struct Messages {
+    messages: Vec<(String, Color)>,
+}
+
+impl Messages {
+    pub fn new() -> Self {
+        Self { messages: vec![] }
+    }
+
+    pub fn add<T: Into<String>>(&mut self, message: T, color: Color) {
+        self.messages.push((message.into(), color));
+    }
+
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &(String, Color)> {
+        self.messages.iter()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum DeathCallback {
+    Player,
+    Monster,
+}
+
+impl DeathCallback {
+    fn callback(self, object: &mut Object, game: &mut Game) {
+        use DeathCallback::*;
+        let callback: fn(&mut Object, &mut Game) = match self {
+            Player => player_death,
+            Monster => monster_death,
+        };
+        callback(object, game);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Fighter {
+    max_hp: i32,
+    hp: i32,
+    defense: i32,
+    power: i32,
+    on_death: DeathCallback,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Ai {
+    Basic,
+}
+
 #[derive(Debug)]
 struct Object {
     x: i32,
@@ -99,11 +169,23 @@ struct Object {
     name: String,
     blocks: bool,
     alive: bool,
+    figher: Option<Fighter>,
+    ai: Option<Ai>,
 }
 
 impl Object {
     pub fn new(x: i32, y: i32, char: char, name: &str, color: Color, blocks: bool) -> Self {
-        Self { x, y, char, color, name: name.into(), blocks, alive: false }
+        Self { 
+            x, 
+            y, 
+            char, 
+            color, 
+            name: name.into(), 
+            blocks, 
+            alive: false,
+            figher: None,
+            ai: None,
+        }
     }
 
     pub fn pos(&self) -> (i32, i32) {
@@ -115,10 +197,43 @@ impl Object {
         self.y = y;
     }
 
-    pub fn move_by(&mut self, dx: i32, dy: i32, map: &Map, objects: &[Object]) {
-        if !is_blocked(self.x + dx, self.y + dy, map, objects) {
-            self.x += dx;
-            self.y += dy;
+    pub fn distance_to(&self, other: &Object) -> f32 {
+        let dx = other.x - self.x;
+        let dy = other.y - self.y;
+        ((dx.pow(2) + dy.pow(2)) as f32).sqrt()
+    }
+
+    pub fn attack(&mut self, target: &mut Object, game: &mut Game) {
+        let damage = self.figher.map_or(0, |f| f.power)
+            - target.figher.map_or(0, |f| f.defense);
+        if damage > 0 {
+            target.take_damage(damage, game);
+            game.messages.add(
+                format!(
+                    "{} attacks {} and deals {} hit points!",
+                    self.name, target.name, damage
+                ),
+                WHITE,
+            );
+        } else {
+            game.messages.add(
+                format!(
+                    "{} attacks {} but it has no effect!",
+                    self.name, target.name
+                ),
+                WHITE,
+            );
+        }
+    }
+
+    pub fn take_damage(&mut self, damage: i32, game: &mut Game) {
+        if let Some(fighter) = self.figher.as_mut() && damage > 0 {
+            fighter.hp -= damage;
+        }
+
+        if let Some(fighter) = self.figher && fighter.hp <= 0 {
+            self.alive = false;
+            fighter.on_death.callback(self, game);
         }
     }
 
@@ -132,6 +247,7 @@ type Map = Vec<Vec<Tile>>;
 
 struct Game {
     map: Map,
+    messages: Messages,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,6 +255,22 @@ enum PlayerAction {
     TookTurn,
     DidntTakeTurn,
     Exit,
+}
+
+fn player_death(player: &mut Object, game: &mut Game) {
+    game.messages.add("You died!", RED);
+    player.char = '%';
+    player.color = DARK_RED;
+}
+
+fn monster_death(monster: &mut Object, game: &mut Game) {
+    game.messages.add(format!("{} is dead!", monster.name), ORANGE);
+    monster.char = '%';
+    monster.color = DARK_RED;
+    monster.blocks = false;
+    monster.figher = None;
+    monster.ai = None;
+    monster.name = format!("remains of {}", monster.name);
 }
 
 fn create_room(room: Rect, map: &mut Map) {
@@ -173,9 +305,27 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>) {
         }
 
         let mut monster = if rand::random::<f32>() < 0.8 {
-            Object::new(x, y, 'o', "orc", DESATURATED_GREEN, true)
+            let mut orc = Object::new(x, y, 'o', "orc", DESATURATED_GREEN, true);
+            orc.figher = Some(Fighter {
+                max_hp: 10,
+                hp: 10,
+                defense: 0,
+                power: 3,
+                on_death: DeathCallback::Monster,
+            });
+            orc.ai = Some(Ai::Basic);
+            orc
         } else {
-            Object::new(x, y, 'T', "troll", DARKER_GREEN, true)
+            let mut troll = Object::new(x, y, 'T', "troll", DARKER_GREEN, true);
+            troll.figher = Some(Fighter{
+                max_hp: 16,
+                hp: 16,
+                defense: 1,
+                power: 4,
+                on_death: DeathCallback::Monster,
+            });
+            troll.ai = Some(Ai::Basic);
+            troll
         };
 
         monster.alive = true;
@@ -198,17 +348,30 @@ fn move_object_by(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Object]
     }
 }
 
-fn player_move_or_attack(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Object]) {
+fn move_object_towards(id: usize, target_x: i32, target_y: i32, map: &Map, objects: &mut [Object]) {
+    let dx = target_x - objects[id].x;
+    let dy = target_y - objects[id].y;
+    let distance = ((dx.pow(2) + dy.pow(2)) as f32).sqrt();
+
+    let dx = (dx as f32/distance).round() as i32;
+    let dy = (dy as f32/distance).round() as i32;
+    move_object_by(id, dx, dy, map, objects);
+}
+
+fn player_move_or_attack(dx: i32, dy: i32, game: &mut Game, objects: &mut [Object]) {
     let x = objects[PLAYER].x + dx;
     let y = objects[PLAYER].y + dy;
-    let target_id = objects.iter().position(|object| object.pos() == (x, y));
+    let target_id = objects
+        .iter()
+        .position(|object| object.figher.is_some() && object.pos() == (x, y));
 
     match target_id {
         Some(target_id) => {
-            println!("attacking {}", objects[target_id].name);
+            let (monster, player) = mut_two(target_id, PLAYER, objects);
+            player.attack(monster, game);
         },
         None => {
-            move_object_by(PLAYER, dx, dy, map, objects);
+            move_object_by(PLAYER, dx, dy, &game.map, objects);
         }
     }
 }
@@ -256,28 +419,26 @@ fn make_map(objects: &mut Vec<Object>) -> Map {
     map
 }
 
-fn handle_keys(tcod: &mut Tcod, game: &Game, objects: &mut Vec<Object>) -> PlayerAction {
+fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> PlayerAction {
     use tcod::input::KeyCode::*;
-    use tcod::input::Key;
     use PlayerAction::*;
 
-    let key = tcod.root.wait_for_keypress(true);
     let player_alive = objects[PLAYER].alive;
-    match (key, key.text(), player_alive) {
+    match (tcod.key, tcod.key.text(), player_alive) {
         (Key { code: Up, .. }, _, true) => {
-            player_move_or_attack(PLAYER, 0, -1, &game.map, objects);
+            player_move_or_attack(0, -1, game, objects);
             TookTurn
         },
         (Key { code: Down, .. }, _, true) => {
-            player_move_or_attack(PLAYER, 0, 1, &game.map, objects);
+            player_move_or_attack(0, 1, game, objects);
             TookTurn
         },
         (Key { code: Left, .. }, _, true) => {
-            player_move_or_attack(PLAYER, -1, 0, &game.map, objects);
+            player_move_or_attack(-1, 0, game, objects);
             TookTurn
         },
         (Key { code: Right, .. }, _, true) => {
-            player_move_or_attack(PLAYER, 1, 0, &game.map, objects);
+            player_move_or_attack(1, 0, game, objects);
             TookTurn
         },
 
@@ -293,6 +454,155 @@ fn handle_keys(tcod: &mut Tcod, game: &Game, objects: &mut Vec<Object>) -> Playe
     }
 }
 
+fn get_names_under_mouse(mouse: Mouse, objects: &[Object], fov_map: &FovMap) -> String {
+    let (x, y) = (mouse.cx as i32, mouse.cy as i32);
+    let names = objects
+        .iter()
+        .filter(|obj| obj.pos() == (x, y) &&
+            fov_map.is_in_fov(obj.x, obj.y))
+        .map(|obj| obj.name.clone())
+        .collect::<Vec<_>>();
+
+    names.join(", ")
+}
+
+fn ai_take_turn(id: usize, tcod: &Tcod, game: &mut Game, objects: &mut [Object]) {
+    let (ai_x, ai_y) = objects[id].pos();
+    if tcod.fov.is_in_fov(ai_x, ai_y) {
+        if objects[id].distance_to(&objects[PLAYER]) >= 2.0 {
+            let (player_x, player_y) = objects[PLAYER].pos();
+            move_object_towards(id, player_x, player_y, &game.map, objects);
+        } else if objects[PLAYER].figher.is_some_and(|f| f.hp > 0) {
+            let (monster, player) = mut_two(id, PLAYER, objects);
+            monster.attack(player, game);
+        }
+    }
+}
+
+fn render_bar(
+    panel: &mut Offscreen, 
+    pos: (i32, i32),
+    total_width: i32, 
+    value: i32, 
+    maximum: i32, 
+    bar_color: Color, 
+    back_color: Color
+) {
+    let bar_width = (value as f32 / maximum as f32 * total_width as f32) as i32;
+
+    panel.set_default_background(back_color);
+    panel.rect(pos.0, pos.1, total_width, 1, false, BackgroundFlag::Screen);
+    panel.set_default_background(bar_color);
+    if bar_width > 0 {
+        panel.rect(pos.0, pos.1, bar_width, 1, false, BackgroundFlag::Screen);
+    }
+}
+
+fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_recompute: bool) {
+    let player = &objects[PLAYER];
+
+    // FOV
+    if fov_recompute {
+        tcod.fov.compute_fov(player.x, player.y, TORCH_RADIUS, FOV_LIGHT_WALLS, FOV_ALGORITHM);
+    }
+
+    // MAP
+    for y in 0..MAP_HEIGHT {
+        for x in 0..MAP_WIDTH {
+            let visible = tcod.fov.is_in_fov(x, y);
+            let wall = game.map[x as usize][y as usize].block_sight;
+            let color = match (visible, wall) {
+                // outside of field of view:
+                (false, true) => COLOR_DARK_WALL,
+                (false, false) => COLOR_DARK_GROUND,
+                // inside fov:
+                (true, true) => COLOR_LIGHT_WALL,
+                (true, false) => COLOR_LIGHT_GROUND,
+            };
+
+                let explored = &mut game.map[x as usize][y as usize].explored;
+                if visible {
+                    *explored = true;
+                }
+                if *explored {
+                    tcod.con.set_char_background(x, y, color, BackgroundFlag::Set);
+                }
+        }
+    }
+
+    // OBJECTS
+    let mut to_draw: Vec<_> = objects
+        .iter()
+        .filter(|o| tcod.fov.is_in_fov(o.x, o.y))
+        .collect();
+    to_draw.sort_by(|o1, o2| {
+        o1.blocks.cmp(&o2.blocks)
+    });
+
+    for object in &to_draw {
+        if tcod.fov.is_in_fov(object.x, object.y) {
+            object.draw(&mut tcod.con);
+        }
+    }
+
+    // BLIT CON TO ROOT
+    blit(
+        &tcod.con,
+        (0, 0), 
+        (MAP_WIDTH, MAP_HEIGHT), 
+        &mut tcod.root, 
+        (0, 0), 
+        1.0, 
+        1.0
+    );
+
+    // PANEL
+    tcod.panel.set_default_background(BLACK);
+    tcod.panel.clear();
+
+    let hp = objects[PLAYER].figher.map_or(0, |f| f.hp);
+    let max_hp = objects[PLAYER].figher.map_or(0, |f| f.max_hp);
+    render_bar(
+        &mut tcod.panel, 
+        (1, 1),
+        HP_BAR_WIDTH, 
+        hp, 
+        max_hp, 
+        LIGHT_RED, 
+        DARKER_RED
+    );
+
+    tcod.panel.set_default_foreground(LIGHT_GREY);
+    tcod.panel.print_ex(
+        1, 
+        0, 
+        BackgroundFlag::None, 
+        TextAlignment::Left, 
+        get_names_under_mouse(tcod.mouse, objects, &tcod.fov),
+    );
+
+    let mut y = MSG_HEIGHT as i32;
+    for &(ref msg, color) in game.messages.iter().rev() {
+        let msg_height = tcod.panel.get_height_rect(MSG_X, y, MSG_WIDTH, 0, msg);
+        y -= msg_height;
+        if y < 0 {
+            break;
+        }
+        tcod.panel.set_default_foreground(color);
+        tcod.panel.print_rect(MSG_X, y, MSG_WIDTH, 0, msg);
+    }
+
+    blit(
+        &tcod.panel,
+        (0, 0),
+        (SCREEN_WIDTH, PANEL_HEIGHT),
+        &mut tcod.root,
+        (0, PANEL_Y),
+        1.0,
+        1.0,
+    );
+}
+
 fn main() {
     tcod::system::set_fps(FPS);
     let root = Root::initializer()
@@ -304,65 +614,28 @@ fn main() {
     
     let mut player = Object::new(0, 0, '@', "player", WHITE, true);
     player.alive = true;
-    let mut objects = vec![player];
+    player.figher = Some(Fighter {
+        max_hp: 30,
+        hp: 30,
+        defense: 2,
+        power: 5,
+        on_death: DeathCallback::Player,
+    });
 
+    let mut objects = vec![player];
     let mut game = Game {
         map: make_map(&mut objects),
+        messages: Messages::new(),
     };
-
-    fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_recompute: bool) {
-        let player = &objects[PLAYER];
-
-        if fov_recompute {
-            tcod.fov.compute_fov(player.x, player.y, TORCH_RADIUS, FOV_LIGHT_WALLS, FOV_ALGORITHM);
-        }
-
-        for object in objects {
-            if tcod.fov.is_in_fov(object.x, object.y) {
-                object.draw(&mut tcod.con);
-            }
-        }
-
-        for y in 0..MAP_HEIGHT {
-            for x in 0..MAP_WIDTH {
-                let visible = tcod.fov.is_in_fov(x, y);
-                let wall = game.map[x as usize][y as usize].block_sight;
-                let color = match (visible, wall) {
-                    // outside of field of view:
-                    (false, true) => COLOR_DARK_WALL,
-                    (false, false) => COLOR_DARK_GROUND,
-                    // inside fov:
-                    (true, true) => COLOR_LIGHT_WALL,
-                    (true, false) => COLOR_LIGHT_GROUND,
-                };
-
-                let explored = &mut game.map[x as usize][y as usize].explored;
-                if visible {
-                    *explored = true;
-                }
-                if *explored {
-                    tcod.con.set_char_background(x, y, color, BackgroundFlag::Set);
-                }
-            }
-        }
-
-        blit(
-            &tcod.con,
-            (0, 0), 
-            (SCREEN_WIDTH, SCREEN_HEIGHT), 
-            &mut tcod.root, 
-            (0, 0), 
-            1.0, 
-            1.0
-            );
-    }
-
     
     // Main game loop
     let mut tcod = Tcod {
         root,
         con: Offscreen::new(MAP_WIDTH, MAP_HEIGHT),  
+        panel: Offscreen::new(SCREEN_WIDTH, PANEL_HEIGHT),
         fov: FovMap::new(MAP_WIDTH, MAP_HEIGHT),  
+        key: Default::default(),
+        mouse: Default::default(),
     };
 
     for y in 0..MAP_HEIGHT {
@@ -376,8 +649,19 @@ fn main() {
         };
     };
 
+    game.messages.add(
+    "You enter the dungeon...",
+    WHITE,
+    );
+
     let mut previous_player_position = (-1, -1);
     while !tcod.root.window_closed() {
+        match input::check_for_event(input:: MOUSE | input::KEY_PRESS) {
+            Some((_, Event::Mouse(m))) => tcod.mouse = m,
+            Some((_, Event::Key(k))) => tcod.key = k,
+            _ => tcod.key = Default::default(),
+        }
+
         tcod.con.clear();
         let fov_recompute = previous_player_position != (objects[PLAYER].pos());
         render_all(&mut tcod, &mut game, &objects, fov_recompute);
@@ -385,15 +669,15 @@ fn main() {
 
         let player = &mut objects[0];
         previous_player_position = (player.x, player.y);
-        let player_action = handle_keys(&mut tcod, &game, &mut objects);
+        let player_action = handle_keys(&mut tcod, &mut game, &mut objects);
         if player_action == PlayerAction::Exit {
             break;
         }
 
         if objects[PLAYER].alive && player_action != PlayerAction::DidntTakeTurn {
-            for object in &objects {
-                if !eq(object, &objects[PLAYER]) {
-                    println!("The {} growls!", object.name);
+            for id in 0..objects.len() {
+                if objects[id].ai.is_some() {
+                    ai_take_turn(id, &tcod, &mut game, &mut objects);
                 }
             }
         }

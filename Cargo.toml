@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 tcod = "0.15"
 rand = "0.3.9"
+
+[patch.crates-io]
+tcod = { path = "vendor/tcod" }
