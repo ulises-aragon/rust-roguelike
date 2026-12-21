@@ -1,5 +1,8 @@
 # Roguelike in Rust
 
+[![CI](https://github.com/ulises-aragon/rust-roguelike/actions/workflows/ci.yml/badge.svg)](https://github.com/ulises-aragon/rust-roguelike/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ulises-aragon/rust-roguelike)](https://github.com/ulises-aragon/rust-roguelike/releases/latest)
+
 A classic turn-based dungeon crawler written in Rust with [libtcod](https://github.com/libtcod/libtcod).
 Explore procedurally generated floors, fight orcs and trolls, read scrolls, find gear, and see how deep you can go.
 
@@ -34,6 +37,14 @@ as a way to learn and practice Rust, then reorganized into modules.
 | Left click / Right click | Choose a spell target / cancel |
 | Alt + Enter | Toggle fullscreen |
 | Esc | Save and return to the main menu |
+
+## Download
+
+Prebuilt binaries are on the [Releases page](https://github.com/ulises-aragon/rust-roguelike/releases/latest):
+
+- **Windows**: download the `.zip`, extract it and run `rust-roguelike.exe`. The DLLs it needs are included.
+- **Linux**: download the `.tar.gz`, extract it and run `./rust-roguelike` from inside the folder. It needs SDL2
+  installed (`sudo apt install libsdl2-2.0-0` on Debian/Ubuntu).
 
 ## Building and running
 
