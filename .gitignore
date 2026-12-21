@@ -1,0 +1,5 @@
+/target
+/.git
+/.cargo
+/savegame
+*Zone.Identifier
