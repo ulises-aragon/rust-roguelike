@@ -57,7 +57,7 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
                 || (o.always_visible && game.map[o.x as usize][o.y as usize].explored)
         })
         .collect();
-    to_draw.sort_by(|o1, o2| o1.blocks.cmp(&o2.blocks));
+    to_draw.sort_by_key(|o1| o1.blocks);
 
     for object in &to_draw {
         object.draw(&mut tcod.con);

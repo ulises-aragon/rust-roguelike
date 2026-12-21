@@ -55,7 +55,7 @@ pub fn get_equipped_in_slot(slot: Slot, inventory: &[Object]) -> Option<usize> {
         if item
             .equipment
             .as_ref()
-            .map_or(false, |e| e.equipped && e.slot == slot)
+            .is_some_and(|e| e.equipped && e.slot == slot)
         {
             return Some(inventory_id);
         }

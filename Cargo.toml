@@ -10,7 +10,6 @@ repository = "https://github.com/ulises-aragon/rust-roguelike"
 readme = "README.md"
 keywords = ["roguelike", "game", "tcod", "libtcod", "dungeon"]
 categories = ["games"]
-# Uses a patched, vendored tcod, so it can't be published to crates.io as-is.
 publish = false
 
 [dependencies]

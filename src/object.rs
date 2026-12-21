@@ -97,7 +97,7 @@ impl Object {
         if self.name == "player" {
             game.inventory
                 .iter()
-                .filter(|item| item.equipment.map_or(false, |e| e.equipped))
+                .filter(|item| item.equipment.is_some_and(|e| e.equipped))
                 .map(|item| item.equipment.unwrap())
                 .collect()
         } else {
