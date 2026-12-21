@@ -63,7 +63,12 @@ pub fn get_equipped_in_slot(slot: Slot, inventory: &[Object]) -> Option<usize> {
     None
 }
 
-fn toggle_equipment(inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, _objects: &mut [Object]) -> UseResult {
+fn toggle_equipment(
+    inventory_id: usize,
+    _tcod: &mut Tcod,
+    game: &mut Game,
+    _objects: &mut [Object],
+) -> UseResult {
     let equipment = match game.inventory[inventory_id].equipment {
         Some(equipment) => equipment,
         None => return UseResult::Cancelled,
@@ -80,7 +85,12 @@ fn toggle_equipment(inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, _obj
     UseResult::UsedAnKept
 }
 
-fn cast_heal(_inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> UseResult {
+fn cast_heal(
+    _inventory_id: usize,
+    _tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+) -> UseResult {
     if let Some(fighter) = objects[PLAYER].fighter {
         if fighter.hp == fighter.max_hp {
             game.messages.add("Your health is so full already!", ORANGE);
@@ -93,7 +103,12 @@ fn cast_heal(_inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, objects: &
     UseResult::Cancelled
 }
 
-fn cast_lightning(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> UseResult {
+fn cast_lightning(
+    _inventory_id: usize,
+    tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+) -> UseResult {
     let monster_id: Option<usize> = closest_monster(tcod, objects, LIGHTNING_RANGE);
     if let Some(monster_id) = monster_id {
         game.messages.add(
@@ -113,7 +128,12 @@ fn cast_lightning(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, object
     }
 }
 
-fn cast_confuse(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> UseResult {
+fn cast_confuse(
+    _inventory_id: usize,
+    tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+) -> UseResult {
     game.messages.add(
         "You are preparing a confusion spell, right-click to cancel.",
         LIGHT_CYAN,
@@ -123,13 +143,10 @@ fn cast_confuse(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects:
         let old_ai = objects[monster_id].ai.take().unwrap_or(Ai::Basic);
         objects[monster_id].ai = Some(Ai::Confused {
             previous_ai: Box::new(old_ai),
-            num_turns: CONFUSE_TURNS
+            num_turns: CONFUSE_TURNS,
         });
         game.messages.add(
-            format!(
-                "The {} starts to feel dizzy!",
-                objects[monster_id].name
-            ),
+            format!("The {} starts to feel dizzy!", objects[monster_id].name),
             LIGHT_GREEN,
         );
         UseResult::UsedUp
@@ -139,22 +156,33 @@ fn cast_confuse(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects:
     }
 }
 
-
-fn cast_fireball(_inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> UseResult {
-    game.messages.add("Take aim for the fireball! right-click to cancel.", LIGHT_CYAN);
+fn cast_fireball(
+    _inventory_id: usize,
+    tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+) -> UseResult {
+    game.messages.add(
+        "Take aim for the fireball! right-click to cancel.",
+        LIGHT_CYAN,
+    );
     let (x, y) = match target_tile(tcod, game, objects, None) {
         Some(tile_pos) => tile_pos,
         None => return UseResult::Cancelled,
     };
 
-    game.messages.add("The fire engulfes everything in its area!", ORANGE);
+    game.messages
+        .add("The fire engulfes everything in its area!", ORANGE);
 
     let mut xp_to_gain = 0;
     for (id, obj) in objects.iter_mut().enumerate() {
-        if id == PLAYER { continue };
+        if id == PLAYER {
+            continue;
+        };
         if obj.distance(x, y) <= FIREBALL_RADIUS as f32 && obj.fighter.is_some() {
             game.messages.add(
-                format!("The {} gets burned and loses {} health points!",
+                format!(
+                    "The {} gets burned and loses {} health points!",
                     obj.name, FIREBALL_DAMAGE
                 ),
                 ORANGE,
@@ -185,16 +213,15 @@ pub fn use_item(inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: 
         match on_use(inventory_id, tcod, game, objects) {
             UseResult::UsedUp => {
                 game.inventory.remove(inventory_id);
-            },
-            UseResult::UsedAnKept => {},
+            }
+            UseResult::UsedAnKept => {}
             UseResult::Cancelled => {
                 game.messages.add("Cancelled item use", WHITE);
             }
         }
     } else {
         game.messages.add(
-            format!("The {} cannot be used.",
-                game.inventory[inventory_id].name),
+            format!("The {} cannot be used.", game.inventory[inventory_id].name),
             WHITE,
         );
     }
@@ -206,7 +233,8 @@ pub fn drop_item(inventory_id: usize, game: &mut Game, objects: &mut Vec<Object>
         item.dequip(&mut game.messages);
     }
     item.set_pos(objects[PLAYER].x, objects[PLAYER].y);
-    game.messages.add(format!("You dropped a {}.", item.name), YELLOW);
+    game.messages
+        .add(format!("You dropped a {}.", item.name), YELLOW);
     objects.push(item);
 }
 
@@ -217,7 +245,7 @@ pub fn pick_item_up(id: usize, game: &mut Game, objects: &mut Vec<Object>) {
                 "Your inventory is full, cannot pick up {}",
                 objects[id].name
             ),
-            RED
+            RED,
         );
     } else {
         let item = objects.swap_remove(id);
@@ -227,7 +255,9 @@ pub fn pick_item_up(id: usize, game: &mut Game, objects: &mut Vec<Object>) {
         let slot = item.equipment.map(|e| e.slot);
         game.inventory.push(item);
 
-        if let Some(slot) = slot && get_equipped_in_slot(slot, &game.inventory).is_none() {
+        if let Some(slot) = slot
+            && get_equipped_in_slot(slot, &game.inventory).is_none()
+        {
             game.inventory[index].equip(&mut game.messages);
         }
     }

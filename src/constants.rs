@@ -7,10 +7,26 @@ pub const FPS: i32 = 20;
 
 pub const MAP_WIDTH: i32 = 80;
 pub const MAP_HEIGHT: i32 = 43;
-pub const COLOR_DARK_WALL: Color = Color { r: 20, g: 10, b: 28 };
-pub const COLOR_LIGHT_WALL: Color = Color { r: 45, g: 24, b: 61 };
-pub const COLOR_DARK_GROUND: Color = Color { r: 42, g: 30, b: 51 };
-pub const COLOR_LIGHT_GROUND: Color = Color { r: 94, g: 68, b: 115 };
+pub const COLOR_DARK_WALL: Color = Color {
+    r: 20,
+    g: 10,
+    b: 28,
+};
+pub const COLOR_LIGHT_WALL: Color = Color {
+    r: 45,
+    g: 24,
+    b: 61,
+};
+pub const COLOR_DARK_GROUND: Color = Color {
+    r: 42,
+    g: 30,
+    b: 51,
+};
+pub const COLOR_LIGHT_GROUND: Color = Color {
+    r: 94,
+    g: 68,
+    b: 115,
+};
 
 pub const ROOM_MAX_SIZE: i32 = 10;
 pub const ROOM_MIN_SIZE: i32 = 6;

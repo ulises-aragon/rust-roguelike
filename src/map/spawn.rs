@@ -6,7 +6,7 @@ use super::Map;
 use super::rect::Rect;
 use crate::ai::Ai;
 use crate::items::{Equipment, Item, Slot};
-use crate::object::{is_blocked, DeathCallback, Fighter, Object};
+use crate::object::{DeathCallback, Fighter, Object, is_blocked};
 
 pub struct Transition {
     pub level: u32,
@@ -37,27 +37,27 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
         },
         Weighted {
             weight: from_dungeon_level(
-                        &[
-                            Transition {
-                                level: 3,
-                                value: 15,
-                            },
-                            Transition {
-                                level: 5,
-                                value: 30,
-                            },
-                            Transition {
-                                level: 7,
-                                value: 60,
-                            },
-                        ],
-                        level,
-                    ),
+                &[
+                    Transition {
+                        level: 3,
+                        value: 15,
+                    },
+                    Transition {
+                        level: 5,
+                        value: 30,
+                    },
+                    Transition {
+                        level: 7,
+                        value: 60,
+                    },
+                ],
+                level,
+            ),
             item: "troll",
-        }
+        },
     ];
     let monster_choice = WeightedChoice::new(monster_chances);
-    let num_monsters = rand::thread_rng().gen_range(0, max_monsters+1);
+    let num_monsters = rand::thread_rng().gen_range(0, max_monsters + 1);
 
     for _ in 0..num_monsters {
         let x = rand::thread_rng().gen_range(room.x1 + 1, room.x2);
@@ -80,10 +80,10 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
                 });
                 orc.ai = Some(Ai::Basic);
                 orc
-            },
+            }
             "troll" => {
                 let mut troll = Object::new(x, y, 'T', "troll", DARKER_GREEN, true);
-                troll.fighter = Some(Fighter{
+                troll.fighter = Some(Fighter {
                     max_hp: 30,
                     hp: 30,
                     base_defense: 2,
@@ -93,7 +93,7 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
                 });
                 troll.ai = Some(Ai::Basic);
                 troll
-            },
+            }
             _ => unreachable!(),
         };
 
@@ -115,51 +115,51 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
         },
         Weighted {
             weight: from_dungeon_level(
-                        &[Transition {
-                            level: 4,
-                            value: 25,
-                        }],
-                        level,
-                    ),
+                &[Transition {
+                    level: 4,
+                    value: 25,
+                }],
+                level,
+            ),
             item: Item::Lightning,
         },
         Weighted {
             weight: from_dungeon_level(
-                        &[Transition {
-                            level: 6,
-                            value: 25,
-                        }],
-                        level,
-                    ),
+                &[Transition {
+                    level: 6,
+                    value: 25,
+                }],
+                level,
+            ),
             item: Item::Fireball,
         },
         Weighted {
             weight: from_dungeon_level(
-                        &[Transition {
-                            level: 2,
-                            value: 10,
-                        }],
-                        level,
-                    ),
+                &[Transition {
+                    level: 2,
+                    value: 10,
+                }],
+                level,
+            ),
             item: Item::Confuse,
         },
         Weighted {
             weight: from_dungeon_level(&[Transition { level: 4, value: 5 }], level),
-            item: Item::Sword
+            item: Item::Sword,
         },
         Weighted {
-            weight: from_dungeon_level(&[
-                        Transition {
-                            level: 8,
-                            value: 15,
-                        }],
-                        level,
-                    ),
+            weight: from_dungeon_level(
+                &[Transition {
+                    level: 8,
+                    value: 15,
+                }],
+                level,
+            ),
             item: Item::Shield,
         },
     ];
     let item_choice = WeightedChoice::new(item_chances);
-    let num_items = rand::thread_rng().gen_range(0, max_items+1);
+    let num_items = rand::thread_rng().gen_range(0, max_items + 1);
 
     for _ in 0..num_items {
         let x = rand::thread_rng().gen_range(room.x1 + 1, room.x2);
@@ -177,7 +177,7 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
                         defense_bonus: 0,
                     });
                     object
-                },
+                }
                 Item::Shield => {
                     let mut object = Object::new(x, y, '[', "shield", DARKER_ORANGE, false);
                     object.item = Some(Item::Shield);
@@ -188,48 +188,31 @@ pub fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u3
                         defense_bonus: 2,
                     });
                     object
-                },
+                }
                 Item::Heal => {
-                    let mut object = Object::new(x, y, '!', "healing potion", LIGHTEST_MAGENTA, false);
+                    let mut object =
+                        Object::new(x, y, '!', "healing potion", LIGHTEST_MAGENTA, false);
                     object.item = Some(Item::Heal);
                     object
-                },
+                }
                 Item::Lightning => {
-                    let mut object = Object::new(
-                        x,
-                        y,
-                        '#',
-                        "scroll of lighting bolt",
-                        LIGHT_YELLOW,
-                        false,
-                    );
+                    let mut object =
+                        Object::new(x, y, '#', "scroll of lighting bolt", LIGHT_YELLOW, false);
                     object.item = Some(Item::Lightning);
                     object
-                },
+                }
                 Item::Fireball => {
-                    let mut object: Object = Object::new(
-                        x,
-                        y,
-                        '#',
-                        "scroll of fireball",
-                        LIGHT_YELLOW,
-                        false,
-                    );
+                    let mut object: Object =
+                        Object::new(x, y, '#', "scroll of fireball", LIGHT_YELLOW, false);
                     object.item = Some(Item::Fireball);
                     object
-                },
+                }
                 Item::Confuse => {
-                    let mut object = Object::new(
-                        x,
-                        y,
-                        '#',
-                        "scroll of confusion",
-                        LIGHT_YELLOW,
-                        false
-                    );
+                    let mut object =
+                        Object::new(x, y, '#', "scroll of confusion", LIGHT_YELLOW, false);
                     object.item = Some(Item::Confuse);
                     object
-                },
+                }
             };
             item.always_visible = true;
             objects.push(item);

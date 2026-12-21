@@ -4,10 +4,15 @@ use tcod::console::*;
 use crate::constants::*;
 use crate::object::Object;
 
-pub fn menu<T: AsRef<str>>(header: &str, options: &[T], width: i32, root: &mut Root) -> Option<usize> {
+pub fn menu<T: AsRef<str>>(
+    header: &str,
+    options: &[T],
+    width: i32,
+    root: &mut Root,
+) -> Option<usize> {
     assert!(
-            options.len() <= 26,
-            "Cannot have a menu with more than 26 options."
+        options.len() <= 26,
+        "Cannot have a menu with more than 26 options."
     );
     let header_height = if header.is_empty() {
         0
@@ -37,21 +42,13 @@ pub fn menu<T: AsRef<str>>(header: &str, options: &[T], width: i32, root: &mut R
             header_height + index as i32,
             BackgroundFlag::None,
             TextAlignment::Left,
-            text
+            text,
         );
-    };
+    }
 
     let x = SCREEN_WIDTH / 2 - width / 2;
     let y = SCREEN_HEIGHT / 2 - height / 2;
-    blit(
-        &window,
-        (0, 0),
-        (width, height),
-        root,
-        (x, y),
-        1.0,
-        0.7,
-    );
+    blit(&window, (0, 0), (width, height), root, (x, y), 1.0, 0.7);
 
     root.flush();
     let key = root.wait_for_keypress(true);
@@ -74,13 +71,11 @@ pub fn inventory_menu(inventory: &[Object], header: &str, root: &mut Root) -> Op
     } else {
         inventory
             .iter()
-            .map(|item| {
-                match item.equipment {
-                    Some(equipment) if equipment.equipped => {
-                        format!("{} (on {})", item.name, equipment.slot)
-                    }
-                    _ => item.name.clone(),
+            .map(|item| match item.equipment {
+                Some(equipment) if equipment.equipped => {
+                    format!("{} (on {})", item.name, equipment.slot)
                 }
+                _ => item.name.clone(),
             })
             .collect()
     };

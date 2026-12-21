@@ -9,7 +9,7 @@ use tcod::console::Console;
 use crate::constants::*;
 use crate::game::{Game, Tcod};
 use crate::object::Object;
-use rect::{create_h_tunnel, create_room, create_v_tunnel, Rect};
+use rect::{Rect, create_h_tunnel, create_room, create_v_tunnel};
 use spawn::place_objects;
 
 pub type Map = Vec<Vec<Tile>>;
@@ -83,7 +83,6 @@ pub fn make_map(objects: &mut Vec<Object>, level: u32) -> Map {
         }
     }
 
-
     let (last_room_x, last_room_y) = rooms[rooms.len() - 1].center();
     let mut stairs = Object::new(last_room_x, last_room_y, '<', "stairs", WHITE, false);
     stairs.always_visible = true;
@@ -93,7 +92,8 @@ pub fn make_map(objects: &mut Vec<Object>, level: u32) -> Map {
 }
 
 pub fn next_level(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) {
-    game.messages.add("You descend deeper into the dungeon...", WHITE);
+    game.messages
+        .add("You descend deeper into the dungeon...", WHITE);
     game.dungeon_level += 1;
     game.map = make_map(objects, game.dungeon_level);
     initialize_fov(tcod, &game.map);
@@ -108,7 +108,7 @@ pub fn initialize_fov(tcod: &mut Tcod, map: &Map) {
                 !map[x as usize][y as usize].block_sight,
                 !map[x as usize][y as usize].blocked,
             );
-        };
-    };
+        }
+    }
     tcod.con.clear();
 }

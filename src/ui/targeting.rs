@@ -12,8 +12,8 @@ pub fn closest_monster(tcod: &Tcod, objects: &mut [Object], max_range: i32) -> O
     for (id, object) in objects.iter().enumerate() {
         if (id != PLAYER)
             && object.fighter.is_some()
-                && object.ai.is_some()
-                && tcod.fov.is_in_fov(object.x, object.y)
+            && object.ai.is_some()
+            && tcod.fov.is_in_fov(object.x, object.y)
         {
             let dist = objects[PLAYER].distance_to(object);
             if dist < closest_dist {
@@ -25,7 +25,12 @@ pub fn closest_monster(tcod: &Tcod, objects: &mut [Object], max_range: i32) -> O
     closest_enemy
 }
 
-pub fn target_monster(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object], max_range: Option<f32>) -> Option<usize> {
+pub fn target_monster(
+    tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+    max_range: Option<f32>,
+) -> Option<usize> {
     loop {
         match target_tile(tcod, game, objects, max_range) {
             Some((x, y)) => {
@@ -34,13 +39,18 @@ pub fn target_monster(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object], 
                         return Some(id);
                     }
                 }
-            },
+            }
             None => return None,
         }
     }
 }
 
-pub fn target_tile(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object], max_range: Option<f32>) -> Option<(i32, i32)> {
+pub fn target_tile(
+    tcod: &mut Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+    max_range: Option<f32>,
+) -> Option<(i32, i32)> {
     use tcod::input::KeyCode::Escape;
     loop {
         tcod.root.flush();

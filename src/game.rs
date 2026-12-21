@@ -9,7 +9,7 @@ use tcod::input::{Key, Mouse};
 use tcod::map::Map as FovMap;
 
 use crate::items::{Equipment, Item, Slot};
-use crate::map::{initialize_fov, make_map, Map};
+use crate::map::{Map, initialize_fov, make_map};
 use crate::object::{DeathCallback, Fighter, Object};
 
 pub struct Tcod {
@@ -56,14 +56,7 @@ pub enum PlayerAction {
 }
 
 pub fn new_game(tcod: &mut Tcod) -> (Game, Vec<Object>) {
-    let mut player = Object::new(
-        0,
-        0,
-        '@',
-        "player",
-        WHITE,
-        true
-    );
+    let mut player = Object::new(0, 0, '@', "player", WHITE, true);
     player.alive = true;
     player.always_visible = true;
     player.fighter = Some(Fighter {
@@ -94,10 +87,7 @@ pub fn new_game(tcod: &mut Tcod) -> (Game, Vec<Object>) {
     game.inventory.push(dagger);
 
     initialize_fov(tcod, &game.map);
-    game.messages.add(
-        "Welcome to the roguelike game!",
-            VIOLET,
-    );
+    game.messages.add("Welcome to the roguelike game!", VIOLET);
 
     (game, objects)
 }

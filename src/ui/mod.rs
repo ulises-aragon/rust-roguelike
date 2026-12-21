@@ -15,7 +15,13 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
 
     // FOV
     if fov_recompute {
-        tcod.fov.compute_fov(player.x, player.y, TORCH_RADIUS, FOV_LIGHT_WALLS, FOV_ALGORITHM);
+        tcod.fov.compute_fov(
+            player.x,
+            player.y,
+            TORCH_RADIUS,
+            FOV_LIGHT_WALLS,
+            FOV_ALGORITHM,
+        );
     }
 
     // MAP
@@ -32,13 +38,14 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
                 (true, false) => COLOR_LIGHT_GROUND,
             };
 
-                let explored = &mut game.map[x as usize][y as usize].explored;
-                if visible {
-                    *explored = true;
-                }
-                if *explored {
-                    tcod.con.set_char_background(x, y, color, BackgroundFlag::Set);
-                }
+            let explored = &mut game.map[x as usize][y as usize].explored;
+            if visible {
+                *explored = true;
+            }
+            if *explored {
+                tcod.con
+                    .set_char_background(x, y, color, BackgroundFlag::Set);
+            }
         }
     }
 
@@ -50,9 +57,7 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
                 || (o.always_visible && game.map[o.x as usize][o.y as usize].explored)
         })
         .collect();
-    to_draw.sort_by(|o1, o2| {
-        o1.blocks.cmp(&o2.blocks)
-    });
+    to_draw.sort_by(|o1, o2| o1.blocks.cmp(&o2.blocks));
 
     for object in &to_draw {
         object.draw(&mut tcod.con);
@@ -66,7 +71,7 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
         &mut tcod.root,
         (0, 0),
         1.0,
-        1.0
+        1.0,
     );
 
     // PANEL
@@ -82,7 +87,7 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
         hp.min(max_hp),
         max_hp,
         LIGHT_RED,
-        DARKER_RED
+        DARKER_RED,
     );
 
     let xp = objects[PLAYER].fighter.map_or(1, |f| f.xp);
@@ -95,7 +100,7 @@ pub fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_reco
         xp.min(level_up_xp),
         level_up_xp,
         LIGHT_GREEN,
-        DARKER_GREEN
+        DARKER_GREEN,
     );
 
     tcod.panel.set_default_foreground(WHITE);
@@ -145,7 +150,7 @@ fn render_bar(
     value: i32,
     maximum: i32,
     bar_color: Color,
-    back_color: Color
+    back_color: Color,
 ) {
     let bar_width = (value as f32 / maximum as f32 * total_width as f32) as i32;
 
@@ -161,8 +166,7 @@ fn get_names_under_mouse(mouse: Mouse, objects: &[Object], fov_map: &FovMap) -> 
     let (x, y) = (mouse.cx as i32, mouse.cy as i32);
     let names = objects
         .iter()
-        .filter(|obj| obj.pos() == (x, y) &&
-            fov_map.is_in_fov(obj.x, obj.y))
+        .filter(|obj| obj.pos() == (x, y) && fov_map.is_in_fov(obj.x, obj.y))
         .map(|obj| obj.name.clone())
         .collect::<Vec<_>>();
 

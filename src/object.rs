@@ -198,11 +198,15 @@ impl Object {
     }
 
     pub fn take_damage(&mut self, damage: i32, game: &mut Game) -> Option<i32> {
-        if let Some(fighter) = self.fighter.as_mut() && damage > 0 {
+        if let Some(fighter) = self.fighter.as_mut()
+            && damage > 0
+        {
             fighter.hp -= damage;
         }
 
-        if let Some(fighter) = self.fighter && fighter.hp <= 0 {
+        if let Some(fighter) = self.fighter
+            && fighter.hp <= 0
+        {
             self.alive = false;
             fighter.on_death.callback(self, game);
             return Some(fighter.xp);
@@ -230,7 +234,8 @@ fn player_death(player: &mut Object, game: &mut Game) {
 }
 
 fn monster_death(monster: &mut Object, game: &mut Game) {
-    game.messages.add(format!("{} is dead!", monster.name), ORANGE);
+    game.messages
+        .add(format!("{} is dead!", monster.name), ORANGE);
     monster.char = '%';
     monster.color = DARK_RED;
     monster.blocks = false;
@@ -256,7 +261,9 @@ pub fn is_blocked(x: i32, y: i32, map: &Map, objects: &[Object]) -> bool {
         return true;
     }
 
-    objects.iter().any(|object| object.blocks && object.pos() == (x, y))
+    objects
+        .iter()
+        .any(|object| object.blocks && object.pos() == (x, y))
 }
 
 pub fn move_object_by(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Object]) {
@@ -266,12 +273,18 @@ pub fn move_object_by(id: usize, dx: i32, dy: i32, map: &Map, objects: &mut [Obj
     }
 }
 
-pub fn move_object_towards(id: usize, target_x: i32, target_y: i32, map: &Map, objects: &mut [Object]) {
+pub fn move_object_towards(
+    id: usize,
+    target_x: i32,
+    target_y: i32,
+    map: &Map,
+    objects: &mut [Object],
+) {
     let dx = target_x - objects[id].x;
     let dy = target_y - objects[id].y;
     let distance = ((dx.pow(2) + dy.pow(2)) as f32).sqrt();
 
-    let dx = (dx as f32/distance).round() as i32;
-    let dy = (dy as f32/distance).round() as i32;
+    let dx = (dx as f32 / distance).round() as i32;
+    let dy = (dy as f32 / distance).round() as i32;
     move_object_by(id, dx, dy, map, objects);
 }

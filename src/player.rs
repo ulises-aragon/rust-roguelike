@@ -5,12 +5,12 @@ use crate::constants::*;
 use crate::game::{Game, PlayerAction, Tcod};
 use crate::items::{drop_item, pick_item_up, use_item};
 use crate::map::next_level;
-use crate::object::{move_object_by, mut_two, Object};
+use crate::object::{Object, move_object_by, mut_two};
 use crate::ui::menu::{inventory_menu, menu, msgbox};
 
 pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) -> PlayerAction {
-    use tcod::input::KeyCode::*;
     use PlayerAction::*;
+    use tcod::input::KeyCode::*;
 
     let player_alive = objects[PLAYER].alive;
     match (tcod.key, tcod.key.text(), player_alive) {
@@ -57,12 +57,12 @@ pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) 
                 pick_item_up(item_id, game, objects);
             }
             DidntTakeTurn
-        },
+        }
         (Key { code: Text, .. }, "w", true) => {
             let inventory_index = inventory_menu(
                 &game.inventory,
                 "Press the key next to an item to use it, or any other to cancel.\n",
-                &mut tcod.root
+                &mut tcod.root,
             );
 
             if let Some(inventory_index) = inventory_index {
@@ -70,7 +70,7 @@ pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) 
                 return TookTurn;
             }
             DidntTakeTurn
-        },
+        }
         (Key { code: Text, .. }, "q", true) => {
             let inventory_index = inventory_menu(
                 &game.inventory,
@@ -81,7 +81,7 @@ pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) 
                 drop_item(inventory_index, game, objects);
             }
             DidntTakeTurn
-        },
+        }
         (Key { code: Text, .. }, "c", true) => {
             let player = &objects[PLAYER];
             let level = player.level;
@@ -89,13 +89,18 @@ pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) 
             if let Some(fighter) = player.fighter.as_ref() {
                 let msg = format!(
                     "This are your stats:\n\n- LVL: {}\n- XP: {}/{}\n\n- MAX HP: {}\n- ATTACK: {}\n- DEFENSE: {}",
-                    level, fighter.xp, level_up_xp, fighter.max_hp, player.power(game), player.defense(game)
+                    level,
+                    fighter.xp,
+                    level_up_xp,
+                    fighter.max_hp,
+                    player.power(game),
+                    player.defense(game)
                 );
                 msgbox(&msg, CHARACTER_SCREEN_WIDTH, &mut tcod.root);
             }
 
             DidntTakeTurn
-        },
+        }
         (Key { code: Text, .. }, "<", true) => {
             let player_on_stairs = objects
                 .iter()
@@ -104,16 +109,24 @@ pub fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) 
                 next_level(tcod, game, objects);
             }
             DidntTakeTurn
-        },
-        (Key { code: Enter, alt: true, .. }, _, _) => {
+        }
+        (
+            Key {
+                code: Enter,
+                alt: true,
+                ..
+            },
+            _,
+            _,
+        ) => {
             // Fullscreen
             let fullscreen = tcod.root.is_fullscreen();
             tcod.root.set_fullscreen(!fullscreen);
             DidntTakeTurn
-        },
+        }
         (Key { code: Escape, .. }, _, _) => Exit,
 
-        (_, _, _) => DidntTakeTurn
+        (_, _, _) => DidntTakeTurn,
     }
 }
 
@@ -128,7 +141,7 @@ fn player_move_or_attack(dx: i32, dy: i32, game: &mut Game, objects: &mut [Objec
         Some(target_id) => {
             let (monster, player) = mut_two(target_id, PLAYER, objects);
             player.attack(monster, game);
-        },
+        }
         None => {
             move_object_by(PLAYER, dx, dy, &game.map, objects);
         }
@@ -140,10 +153,8 @@ pub fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
     let level_up_xp = LEVEL_UP_BASE + player.level * LEVEL_UP_FACTOR;
     if player.fighter.as_ref().map_or(0, |f| f.xp) >= level_up_xp {
         player.level += 1;
-        game.messages.add(
-            format!("You have reached level {}!", player.level),
-            YELLOW,
-        );
+        game.messages
+            .add(format!("You have reached level {}!", player.level), YELLOW);
 
         let fighter = player.fighter.as_mut().unwrap();
         let mut choice = None;
@@ -166,13 +177,13 @@ pub fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
             0 => {
                 fighter.max_hp += 20;
                 fighter.hp = fighter.max_hp;
-            },
+            }
             1 => {
                 fighter.base_power += 1;
-            },
+            }
             2 => {
                 fighter.base_defense += 1;
-            },
+            }
             _ => unreachable!(),
         }
     }

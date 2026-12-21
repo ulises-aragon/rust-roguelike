@@ -15,8 +15,8 @@ impl Rect {
         Self {
             x1: x,
             y1: y,
-            x2: x+w,
-            y2: y+h,
+            x2: x + w,
+            y2: y + h,
         }
     }
 

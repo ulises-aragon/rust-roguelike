@@ -4,7 +4,7 @@ use tcod::colors::*;
 
 use crate::constants::PLAYER;
 use crate::game::{Game, Tcod};
-use crate::object::{move_object_by, move_object_towards, mut_two, Object};
+use crate::object::{Object, move_object_by, move_object_towards, mut_two};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Ai {
@@ -43,20 +43,30 @@ fn ai_basic(monster_id: usize, tcod: &Tcod, game: &mut Game, objects: &mut [Obje
     Ai::Basic
 }
 
-fn ai_confused(monster_id: usize, _tcod: &Tcod, game: &mut Game, objects: &mut [Object], previous_ai: Box<Ai>, num_turns: i32) -> Ai {
+fn ai_confused(
+    monster_id: usize,
+    _tcod: &Tcod,
+    game: &mut Game,
+    objects: &mut [Object],
+    previous_ai: Box<Ai>,
+    num_turns: i32,
+) -> Ai {
     if num_turns >= 0 {
         move_object_by(
             monster_id,
             rand::thread_rng().gen_range(-1, 2),
             rand::thread_rng().gen_range(-1, 2),
             &game.map,
-            objects
+            objects,
         );
-        Ai::Confused { previous_ai, num_turns: num_turns - 1 }
+        Ai::Confused {
+            previous_ai,
+            num_turns: num_turns - 1,
+        }
     } else {
         game.messages.add(
             format!("The {} recovers its senses!", objects[monster_id].name),
-            RED
+            RED,
         );
         *previous_ai
     }

@@ -14,7 +14,7 @@ use tcod::map::Map as FovMap;
 
 use ai::ai_take_turn;
 use constants::*;
-use game::{load_game, new_game, save_game, Game, PlayerAction, Tcod};
+use game::{Game, PlayerAction, Tcod, load_game, new_game, save_game};
 use map::initialize_fov;
 use object::Object;
 use player::{handle_keys, level_up};
@@ -22,16 +22,13 @@ use ui::menu::{menu, msgbox};
 use ui::render_all;
 
 fn play_game(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) {
-    game.messages.add(
-    "You enter the dungeon...",
-    WHITE,
-    );
+    game.messages.add("You enter the dungeon...", WHITE);
 
     let mut previous_player_position = (-1, -1);
     while !tcod.root.window_closed() {
         tcod.con.clear();
 
-        match input::check_for_event(input:: MOUSE | input::KEY_PRESS) {
+        match input::check_for_event(input::MOUSE | input::KEY_PRESS) {
             Some((_, Event::Mouse(m))) => tcod.mouse = m,
             Some((_, Event::Key(k))) => tcod.key = k,
             _ => tcod.key = Default::default(),
@@ -62,8 +59,8 @@ fn play_game(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) {
 }
 
 fn main_menu(tcod: &mut Tcod) {
-    let img = tcod::image::Image::from_file("menu_background.png")
-        .expect("Background image not found");
+    let img =
+        tcod::image::Image::from_file("menu_background.png").expect("Background image not found");
 
     while !tcod.root.window_closed() {
         tcod::image::blit_2x(&img, (0, 0), (-1, -1), &mut tcod.root, (0, 0));
@@ -91,22 +88,20 @@ fn main_menu(tcod: &mut Tcod) {
             Some(0) => {
                 let (mut game, mut objects) = new_game(tcod);
                 play_game(tcod, &mut game, &mut objects);
-            },
-            Some(1) => {
-                match load_game() {
-                    Ok((mut game, mut objects)) => {
-                        initialize_fov(tcod, &game.map);
-                        play_game(tcod, &mut game, &mut objects);
-                    },
-                    Err(_e) => {
-                        msgbox("\nNo saved game to load.\n", 24, &mut tcod.root);
-                        continue;
-                    }
+            }
+            Some(1) => match load_game() {
+                Ok((mut game, mut objects)) => {
+                    initialize_fov(tcod, &game.map);
+                    play_game(tcod, &mut game, &mut objects);
+                }
+                Err(_e) => {
+                    msgbox("\nNo saved game to load.\n", 24, &mut tcod.root);
+                    continue;
                 }
             },
             Some(2) => {
                 break;
-            },
+            }
             _ => {}
         }
     }
@@ -121,7 +116,6 @@ fn main() {
         .size(SCREEN_WIDTH, SCREEN_HEIGHT)
         .title("Roguelike")
         .init();
-
 
     let mut tcod = Tcod {
         root,
