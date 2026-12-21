@@ -28,8 +28,8 @@ const MAX_ROOM_ITEMS: i32 = 2;
 
 const CHARACTER_SCREEN_WIDTH: i32 = 30;
 const LEVEL_SCREEN_WIDTH: i32 = 40;
-const LEVEL_UP_BASE: i32 = 200;
-const LEVEL_UP_FACTOR: i32 = 150;
+const LEVEL_UP_BASE: i32 = 50;
+const LEVEL_UP_FACTOR: i32 = 70;
 
 const HEAL_AMOUNT: i32 = 4;
 const LIGHTNING_DAMAGE: i32 = 40;
@@ -737,9 +737,10 @@ fn make_map(objects: &mut Vec<Object>) -> Map {
                     create_v_tunnel(prev_y, new_y, new_x, &mut map);
                     create_h_tunnel(prev_x, new_x, prev_y, &mut map);
                 }
+
+                place_objects(new_room, &map, objects);
             }
             
-            place_objects(new_room, &map, objects);
             rooms.push(new_room);
         }
     }
