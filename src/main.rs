@@ -59,8 +59,8 @@ fn play_game(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) {
 }
 
 fn main_menu(tcod: &mut Tcod) {
-    let img =
-        tcod::image::Image::from_file("menu_background.png").expect("Background image not found");
+    let img = tcod::image::Image::from_file("assets/menu_background.png")
+        .expect("Background image not found");
 
     while !tcod.root.window_closed() {
         tcod::image::blit_2x(&img, (0, 0), (-1, -1), &mut tcod.root, (0, 0));
@@ -111,7 +111,7 @@ fn main() {
     tcod::system::set_fps(FPS);
 
     let root = Root::initializer()
-        .font("arial10x10.png", FontLayout::Tcod)
+        .font("assets/arial10x10.png", FontLayout::Tcod)
         .font_type(FontType::Greyscale)
         .size(SCREEN_WIDTH, SCREEN_HEIGHT)
         .title("Roguelike")

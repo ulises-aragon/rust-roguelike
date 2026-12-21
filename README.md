@@ -6,7 +6,21 @@
 A classic turn-based dungeon crawler written in Rust with [libtcod](https://github.com/libtcod/libtcod).
 Explore procedurally generated floors, fight orcs and trolls, read scrolls, find gear, and see how deep you can go.
 
-<!-- TODO: add a GIF of a run here, e.g. ![Gameplay](docs/gameplay.gif) -->
+
+| Main menu | In game |
+| --- | --- |
+| ![Main menu](assets/main-menu.png) | ![In game](assets/screenshot.png) |
+
+**Exploring the dungeon**
+![Exploring the dungeon](assets/exploring.gif)
+
+**Combat and leveling up**
+
+![Combat and leveling up](assets/combat-levelup.gif)
+
+**Inventory and stairs**
+
+![Inventory and stairs](assets/inventory-stairs.gif)
 
 Built by following Tomas Sedovic's [Roguelike Tutorial in Rust + tcod](https://tomassedovic.github.io/roguelike-tutorial/)
 as a way to learn and practice Rust, then reorganized into modules.
@@ -60,7 +74,7 @@ cd rust-roguelike
 cargo run --release
 ```
 
-Run it from the repository root: the font (`arial10x10.png`) and the menu background are loaded from the current
+Run it from the repository root: the font and menu background are loaded from `assets/` relative to the current
 directory, and that's also where the `savegame` file is written.
 
 > Developed and tested on Linux (WSL2). Other platforms supported by `tcod-sys` should work, but haven't been tested.

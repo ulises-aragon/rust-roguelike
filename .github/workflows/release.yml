@@ -47,7 +47,9 @@ jobs:
           dir="rust-roguelike-${GITHUB_REF_NAME}-${{ matrix.name }}"
           mkdir "$dir"
           cp target/release/rust-roguelike "$dir/"
-          cp arial10x10.png menu_background.png README.md LICENSE-MIT LICENSE-APACHE "$dir/"
+          mkdir "$dir/assets"
+          cp assets/arial10x10.png assets/menu_background.png "$dir/assets/"
+          cp README.md LICENSE-MIT LICENSE-APACHE "$dir/"
           tar czf "$dir.tar.gz" "$dir"
 
       - name: Package (Windows)
@@ -71,7 +73,9 @@ jobs:
           }
           Write-Host "Using DLLs from $($tcodDll.DirectoryName)"
           Copy-Item (Join-Path $tcodDll.DirectoryName "tcod.dll"), (Join-Path $tcodDll.DirectoryName "SDL2.dll") $dir
-          Copy-Item arial10x10.png, menu_background.png, README.md, LICENSE-MIT, LICENSE-APACHE $dir
+          New-Item -ItemType Directory "$dir/assets" | Out-Null
+          Copy-Item assets/arial10x10.png, assets/menu_background.png "$dir/assets"
+          Copy-Item README.md, LICENSE-MIT, LICENSE-APACHE $dir
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
 
       - uses: actions/upload-artifact@v4
