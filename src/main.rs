@@ -166,11 +166,38 @@ impl DeathCallback {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+enum Slot {
+    LeftHand,
+    RightHand,
+    Head,
+    Chest,
+}
+
+impl std::fmt::Display for Slot {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match *self {
+            Slot::LeftHand => write!(f, "left hand"),
+            Slot::RightHand => write!(f, "right hand"),
+            Slot::Head => write!(f, "head"),
+            Slot::Chest => write!(f, "chest"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+struct Equipment {
+    slot: Slot,
+    equipped: bool,
+    power_bonus: i32,
+    defense_bonus: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct Fighter {
     max_hp: i32,
     hp: i32,
-    defense: i32,
-    power: i32,
+    base_defense: i32,
+    base_power: i32,
     xp: i32,
     on_death: DeathCallback,
 }
@@ -198,6 +225,7 @@ struct Object {
     item: Option<Item>,
     always_visible: bool,
     level: i32,
+    equipment: Option<Equipment>,
 }
 
 impl Object {
@@ -215,6 +243,7 @@ impl Object {
             item: None,
             always_visible: false,
             level: 1,
+            equipment: None,
         }
     }
 
@@ -237,9 +266,88 @@ impl Object {
         ((dx.pow(2) + dy.pow(2)) as f32).sqrt()
     }
 
+    pub fn get_all_equipped(&self, game: &Game) -> Vec<Equipment> {
+        if self.name == "player" {
+            game.inventory
+                .iter()
+                .filter(|item| item.equipment.map_or(false, |e| e.equipped))
+                .map(|item| item.equipment.unwrap())
+                .collect()
+        } else {
+            vec![]
+        }
+    }
+
+    pub fn equip(&mut self, messages: &mut Messages) {
+        if self.item.is_none() {
+            messages.add(
+                format!("Can't equip {:?} because it's not an Item.", self),
+                RED,
+            );
+            return;
+        };
+        if let Some(ref mut equipment) = self.equipment {
+            if !equipment.equipped {
+                equipment.equipped = true;
+                messages.add(
+                    format!("Equipped {} on {}.", self.name, equipment.slot),
+                    LIGHT_GREEN,
+                );
+            }
+        } else {
+            messages.add(
+                format!("Can't equip {:?} because it's not an Equipment.", self),
+                RED,
+            );
+        }
+    }
+
+    pub fn dequip(&mut self, messages: &mut Messages) {
+        if self.item.is_none() {
+            messages.add(
+                format!("Can't dequip {:?} because it's not an Item.", self),
+                RED,
+            );
+            return;
+        };
+        if let Some(ref mut equipment) = self.equipment {
+            if equipment.equipped {
+                equipment.equipped = false;
+                messages.add(
+                    format!("Dequipped {} from {}.", self.name, equipment.slot),
+                    LIGHT_YELLOW,
+                );
+            }
+        } else {
+            messages.add(
+                format!("Can't dequip {:?} because it's not an Equipment.", self),
+                RED,
+            );
+        }
+    }
+
+    pub fn defense(&self, game: &Game) -> i32 {
+        let base_defense = self.figher.map_or(0, |f| f.base_defense);
+        let bonus: i32 = self
+            .get_all_equipped(game)
+            .iter()
+            .map(|e| e.defense_bonus)
+            .sum();
+        base_defense + bonus
+    }
+
+    pub fn power(&self, game: &Game) -> i32 {
+        let base_power = self.figher.map_or(0, |f| f.base_power);
+        let bonus: i32 = self
+            .get_all_equipped(game)
+            .iter()
+            .map(|e| e.power_bonus)
+            .sum();
+        base_power + bonus
+    }
+
     pub fn attack(&mut self, target: &mut Object, game: &mut Game) {
-        let damage = self.figher.map_or(0, |f| f.power)
-            - target.figher.map_or(0, |f| f.defense);
+        let damage = self.power(game) - target.defense(game);
         if damage > 0 {
             if let Some(xp) = target.take_damage(damage, game) {
                 self.figher.as_mut().unwrap().xp += xp;
@@ -294,11 +402,14 @@ enum Item {
     Lightning,
     Confuse,
     Fireball,
+    Sword,
+    Shield,
 }
 
 enum UseResult {
     UsedUp,
     Cancelled,
+    UsedAnKept,
 }
 
 type Map = Vec<Vec<Tile>>;
@@ -439,8 +550,8 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u32) {
                 orc.figher = Some(Fighter {
                     max_hp: 20,
                     hp: 20,
-                    defense: 0,
-                    power: 4,
+                    base_defense: 0,
+                    base_power: 4,
                     xp: 35,
                     on_death: DeathCallback::Monster,
                 });
@@ -452,8 +563,8 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u32) {
                 troll.figher = Some(Fighter{
                     max_hp: 30,
                     hp: 30,
-                    defense: 2,
-                    power: 8,
+                    base_defense: 2,
+                    base_power: 8,
                     xp: 100,
                     on_death: DeathCallback::Monster,
                 });
@@ -509,6 +620,20 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u32) {
                     ),
             item: Item::Confuse,
         },
+        Weighted {
+            weight: from_dungeon_level(&[Transition { level: 4, value: 5 }], level), 
+            item: Item::Sword 
+        },
+        Weighted {
+            weight: from_dungeon_level(&[
+                        Transition {
+                            level: 8,
+                            value: 15,
+                        }],
+                        level,
+                    ),
+            item: Item::Shield,
+        },
     ];
     let item_choice = WeightedChoice::new(item_chances);
     let num_items = rand::thread_rng().gen_range(0, max_items+1);
@@ -519,6 +644,28 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u32) {
 
         if !is_blocked(x, y, map, objects) {
             let mut item = match item_choice.ind_sample(&mut rand::thread_rng()) {
+                Item::Sword => {
+                    let mut object = Object::new(x, y, '/', "sword", SKY, false);
+                    object.item = Some(Item::Sword);
+                    object.equipment = Some(Equipment { 
+                        slot: Slot::RightHand, 
+                        equipped: false,
+                        power_bonus: 4,
+                        defense_bonus: 0,
+                    });
+                    object
+                },
+                Item::Shield => {
+                    let mut object = Object::new(x, y, '[', "shield", DARKER_ORANGE, false);
+                    object.item = Some(Item::Shield);
+                    object.equipment = Some(Equipment {
+                        slot: Slot::LeftHand,
+                        equipped: false,
+                        power_bonus: 0,
+                        defense_bonus: 2,
+                    });
+                    object
+                },
                 Item::Heal => {
                     let mut object = Object::new(x, y, '!', "healing potion", LIGHTEST_MAGENTA, false);
                     object.item = Some(Item::Heal);
@@ -608,6 +755,36 @@ fn player_move_or_attack(dx: i32, dy: i32, game: &mut Game, objects: &mut [Objec
             move_object_by(PLAYER, dx, dy, &game.map, objects);
         }
     }
+}
+
+fn get_equipped_in_slot(slot: Slot, inventory: &[Object]) -> Option<usize> {
+    for (inventory_id, item) in inventory.iter().enumerate() {
+        if item
+            .equipment
+            .as_ref()
+            .map_or(false, |e| e.equipped && e.slot == slot)
+        {
+            return Some(inventory_id);
+        }
+    }
+    None
+}
+
+fn toggle_equipment(inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, _objects: &mut [Object]) -> UseResult {
+    let equipment = match game.inventory[inventory_id].equipment {
+        Some(equipment) => equipment,
+        None => return UseResult::Cancelled,
+    };
+    if equipment.equipped {
+        game.inventory[inventory_id].dequip(&mut game.messages);
+    } else {
+        if let Some(current) = get_equipped_in_slot(equipment.slot, &game.inventory) {
+            game.inventory[current].dequip(&mut game.messages);
+        }
+
+        game.inventory[inventory_id].equip(&mut game.messages);
+    }
+    UseResult::UsedAnKept
 }
 
 fn cast_heal(_inventory_id: usize, _tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) -> UseResult {
@@ -709,11 +886,14 @@ fn use_item(inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: &mut
             Lightning => cast_lightning,
             Confuse => cast_confuse,
             Fireball => cast_fireball,
+            Sword => toggle_equipment,
+            Shield => toggle_equipment,
         };
         match on_use(inventory_id, tcod, game, objects) {
             UseResult::UsedUp => {
                 game.inventory.remove(inventory_id);
             },
+            UseResult::UsedAnKept => {},
             UseResult::Cancelled => {
                 game.messages.add("Cancelled item use", WHITE);
             }
@@ -729,6 +909,9 @@ fn use_item(inventory_id: usize, tcod: &mut Tcod, game: &mut Game, objects: &mut
 
 fn drop_item(inventory_id: usize, game: &mut Game, objects: &mut Vec<Object>) {
     let mut item = game.inventory.remove(inventory_id);
+    if item.equipment.is_some() {
+        item.dequip(&mut game.messages);
+    }
     item.set_pos(objects[PLAYER].x, objects[PLAYER].y);
     game.messages.add(format!("You dropped a {}.", item.name), YELLOW);
     objects.push(item);
@@ -747,7 +930,13 @@ fn pick_item_up(id: usize, game: &mut Game, objects: &mut Vec<Object>) {
         let item = objects.swap_remove(id);
         game.messages
             .add(format!("You picked up a {}!", item.name), GREEN);
+        let index = game.inventory.len();
+        let slot = item.equipment.map(|e| e.slot);
         game.inventory.push(item);
+
+        if let Some(slot) = slot && get_equipped_in_slot(slot, &game.inventory).is_none() {
+            game.inventory[index].equip(&mut game.messages);
+        }
     }
 }
 
@@ -770,8 +959,8 @@ fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
                 "Choose a stat to upgrade!",
                 &[
                     format!("Vitality (+20 MAX HP, from {})", fighter.max_hp),
-                    format!("Strength (+1 ATTACK, from {})", fighter.power),
-                    format!("Defense (+1 DEFENSE, from {})", fighter.defense),
+                    format!("Strength (+1 ATTACK, from {})", fighter.base_power),
+                    format!("Defense (+1 DEFENSE, from {})", fighter.base_defense),
                 ],
                 LEVEL_SCREEN_WIDTH,
                 &mut tcod.root,
@@ -784,10 +973,10 @@ fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
                 fighter.hp = fighter.max_hp;
             },
             1 => {
-                fighter.power += 1;
+                fighter.base_power += 1;
             },
             2 => {
-                fighter.defense += 1;
+                fighter.base_defense += 1;
             },
             _ => unreachable!(),
         }
@@ -935,7 +1124,7 @@ fn handle_keys(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) -> P
             if let Some(fighter) = player.figher.as_ref() {
                 let msg = format!(
                     "This are your stats:\n\n- LVL: {}\n- XP: {}/{}\n\n- MAX HP: {}\n- ATTACK: {}\n- DEFENSE: {}",
-                    level, fighter.xp, level_up_xp, fighter.max_hp, fighter.power, fighter.defense
+                    level, fighter.xp, level_up_xp, fighter.max_hp, player.power(game), player.defense(game)
                 );
                 msgbox(&msg, CHARACTER_SCREEN_WIDTH, &mut tcod.root);
             }
@@ -1130,7 +1319,17 @@ fn inventory_menu(inventory: &[Object], header: &str, root: &mut Root) -> Option
     let options = if inventory.is_empty() {
         vec!["Inventory is empty :(".into()]
     } else {
-        inventory.iter().map(|item| item.name.clone()).collect()
+        inventory
+            .iter()
+            .map(|item| {
+                match item.equipment {
+                    Some(equipment) if equipment.equipped => {
+                        format!("{} (on {})", item.name, equipment.slot)
+                    }
+                    _ => item.name.clone(),
+                }
+            })
+            .collect()
     };
 
     let inventory_index = menu(header, &options, INVENTORY_WIDTH, root);
@@ -1322,8 +1521,8 @@ fn new_game(tcod: &mut Tcod) -> (Game, Vec<Object>) {
     player.figher = Some(Fighter {
         max_hp: 100,
         hp: 100,
-        defense: 1,
-        power: 4,
+        base_defense: 1,
+        base_power: 2,
         xp: 0,
         on_death: DeathCallback::Player,
     });
@@ -1335,6 +1534,16 @@ fn new_game(tcod: &mut Tcod) -> (Game, Vec<Object>) {
         inventory: vec![],
         dungeon_level: 1,
     };
+
+    let mut dagger = Object::new(0, 0, '-', "dagger", SKY, false);
+    dagger.item = Some(Item::Sword);
+    dagger.equipment = Some(Equipment {
+        equipped: true,
+        slot: Slot::RightHand,
+        defense_bonus: 0,
+        power_bonus: 2,
+    });
+    game.inventory.push(dagger);
 
     initialize_fov(tcod, &game.map);
     game.messages.add(
