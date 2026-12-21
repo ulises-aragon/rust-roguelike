@@ -60,12 +60,12 @@ The game depends on [`tcod`](https://crates.io/crates/tcod) 0.15, which hasn't b
 modern Rust** as soon as it reads input. This repo carries a patched copy in [`vendor/tcod`](vendor/tcod), wired in
 through `[patch.crates-io]` in `Cargo.toml`.
 
-**The problem:** `tcod::input::check_for_event` creates its C key and mouse structs with `std::mem::uninitialized()`.
-That function has been deprecated since Rust 1.39, and newer compilers insert a runtime check that panics with
+What happens is that `tcod::input::check_for_event` creates its C key and mouse structs with `std::mem::uninitialized()`.
+That function has been deprecated since **Rust 1.39**, and newer compilers insert a runtime check that panics with
 *"attempted to leave type `TCOD_key_t` uninitialized, which is invalid"*. Leaving a struct that contains `bool` or
 enum fields uninitialized is undefined behavior.
 
-**The fix:** use `std::mem::zeroed()` instead. An all-zero value is valid for both structs: `false` for the flags and
+To fix it I use `std::mem::zeroed()` instead. An all-zero value is valid for both structs: `false` for the flags and
 `TCODK_NONE` for the key code. libtcod overwrites them right away anyway.
 
 ```diff
@@ -76,14 +76,12 @@ enum fields uninitialized is undefined behavior.
 +let mut c_mouse_state: ffi::TCOD_mouse_t = unsafe { mem::zeroed() };
 ```
 
-Two smaller tweaks go with it:
+And there are also two smaller changes that come with it for convenience purposes:
 
 - `vendor/tcod/src/lib.rs` adds `#![allow(warnings)]`. Cargo shows lint output for path dependencies, and the 2019 code
   produces a lot of it.
 - [`.cargo/config.toml`](.cargo/config.toml) sets `CFLAGS = "-std=gnu89"` so the bundled libtcod C sources still
   compile with modern GCC.
-
-If you ever update `tcod`, re-apply these changes, or drop the patch once an upstream release fixes the issue.
 
 ## Project structure
 
