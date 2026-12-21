@@ -58,12 +58,19 @@ jobs:
           New-Item -ItemType Directory $dir | Out-Null
           Copy-Item target/release/rust-roguelike.exe $dir
           # tcod-sys builds tcod.dll and copies the bundled SDL2.dll into its build output.
-          $out = Get-ChildItem target/release/build -Directory -Filter "tcod-sys-*" |
-            ForEach-Object { Join-Path $_.FullName "out" } |
-            Where-Object { Test-Path (Join-Path $_ "SDL2.dll") } |
+          # Search recursively: the folder is build/tcod-sys/<hash>/out on newer Cargo and
+          # build/tcod-sys-<hash>/out on older ones. Take the newest, since the cache can
+          # restore outputs from earlier runs.
+          $tcodDll = Get-ChildItem target/release/build -Recurse -File -Filter "tcod.dll" |
+            Where-Object { Test-Path (Join-Path $_.DirectoryName "SDL2.dll") } |
+            Sort-Object LastWriteTime -Descending |
             Select-Object -First 1
-          if (-not $out) { throw "tcod-sys build output with SDL2.dll not found" }
-          Copy-Item (Join-Path $out "*.dll") $dir
+          if (-not $tcodDll) {
+            Get-ChildItem target/release/build -Recurse -File -Filter "*.dll" | ForEach-Object FullName
+            throw "tcod.dll and SDL2.dll not found in the tcod-sys build output"
+          }
+          Write-Host "Using DLLs from $($tcodDll.DirectoryName)"
+          Copy-Item (Join-Path $tcodDll.DirectoryName "tcod.dll"), (Join-Path $tcodDll.DirectoryName "SDL2.dll") $dir
           Copy-Item arial10x10.png, menu_background.png, README.md, LICENSE-MIT, LICENSE-APACHE $dir
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
 
