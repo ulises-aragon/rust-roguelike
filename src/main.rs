@@ -3,6 +3,7 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{ Read, Write };
 use rand::Rng;
+use rand::distributions::{IndependentSample, Weighted, WeightedChoice};
 use serde::{Deserialize, Serialize};
 use tcod::colors::*;
 use tcod::console::*;
@@ -23,21 +24,19 @@ const COLOR_LIGHT_GROUND: Color = Color { r: 94, g: 68, b: 115 };
 const ROOM_MAX_SIZE: i32 = 10;
 const ROOM_MIN_SIZE: i32 = 6;
 const MAX_ROOMS: i32 = 30;
-const MAX_ROOM_MONSTERS: i32 = 3;
-const MAX_ROOM_ITEMS: i32 = 2;
 
 const CHARACTER_SCREEN_WIDTH: i32 = 30;
 const LEVEL_SCREEN_WIDTH: i32 = 40;
 const LEVEL_UP_BASE: i32 = 50;
 const LEVEL_UP_FACTOR: i32 = 70;
 
-const HEAL_AMOUNT: i32 = 4;
+const HEAL_AMOUNT: i32 = 40;
 const LIGHTNING_DAMAGE: i32 = 40;
 const LIGHTNING_RANGE: i32 = 5;
 const CONFUSE_RANGE: i32 = 8;
 const CONFUSE_TURNS: i32 = 10;
 const FIREBALL_RADIUS: i32 = 3;
-const FIREBALL_DAMAGE: i32 = 12;
+const FIREBALL_DAMAGE: i32 = 25;
 const PLAYER: usize = 0;
 
 const FOV_ALGORITHM: FovAlgorithm = FovAlgorithm::Basic;
@@ -304,6 +303,11 @@ enum UseResult {
 
 type Map = Vec<Vec<Tile>>;
 
+struct Transition {
+    level: u32,
+    value: u32,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Game {
     map: Map,
@@ -317,6 +321,14 @@ enum PlayerAction {
     TookTurn,
     DidntTakeTurn,
     Exit,
+}
+
+fn from_dungeon_level(table: &[Transition], level: u32) -> u32 {
+    table
+        .iter()
+        .rev()
+        .find(|transition| level >= transition.level)
+        .map_or(0, |transition| transition.value)
 }
 
 fn player_death(player: &mut Object, game: &mut Game) {
@@ -375,8 +387,43 @@ fn closest_monster(tcod: &Tcod, objects: &mut [Object], max_range: i32) -> Optio
     closest_enemy
 }
 
-fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>) {
-    let num_monsters = rand::thread_rng().gen_range(0, MAX_ROOM_MONSTERS + 1);
+fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>, level: u32) {
+    let max_monsters = from_dungeon_level(
+        &[
+            Transition { level: 1, value: 2 },
+            Transition { level: 4, value: 3 },
+            Transition { level: 6, value: 5 },
+        ],
+        level,
+    );
+    let monster_chances = &mut [
+        Weighted {
+            weight: 80,
+            item: "orc",
+        },
+        Weighted {
+            weight: from_dungeon_level(
+                        &[
+                            Transition {
+                                level: 3,
+                                value: 15,
+                            },
+                            Transition {
+                                level: 5,
+                                value: 30,
+                            },
+                            Transition {
+                                level: 7,
+                                value: 60,
+                            },
+                        ],
+                        level,
+                    ),
+            item: "troll",
+        }
+    ];
+    let monster_choice = WeightedChoice::new(monster_chances);
+    let num_monsters = rand::thread_rng().gen_range(0, max_monsters+1);
 
     for _ in 0..num_monsters {
         let x = rand::thread_rng().gen_range(room.x1 + 1, room.x2);
@@ -386,81 +433,133 @@ fn place_objects(room: Rect, map: &Map, objects: &mut Vec<Object>) {
             continue;
         }
 
-        let mut monster = if rand::random::<f32>() < 0.8 {
-            let mut orc = Object::new(x, y, 'o', "orc", DESATURATED_GREEN, true);
-            orc.figher = Some(Fighter {
-                max_hp: 10,
-                hp: 10,
-                defense: 0,
-                power: 3,
-                xp: 32,
-                on_death: DeathCallback::Monster,
-            });
-            orc.ai = Some(Ai::Basic);
-            orc
-        } else {
-            let mut troll = Object::new(x, y, 'T', "troll", DARKER_GREEN, true);
-            troll.figher = Some(Fighter{
-                max_hp: 16,
-                hp: 16,
-                defense: 1,
-                power: 4,
-                xp: 100,
-                on_death: DeathCallback::Monster,
-            });
-            troll.ai = Some(Ai::Basic);
-            troll
+        let mut monster = match monster_choice.ind_sample(&mut rand::thread_rng()) {
+            "orc" => { 
+                let mut orc = Object::new(x, y, 'o', "orc", DESATURATED_GREEN, true);
+                orc.figher = Some(Fighter {
+                    max_hp: 20,
+                    hp: 20,
+                    defense: 0,
+                    power: 4,
+                    xp: 35,
+                    on_death: DeathCallback::Monster,
+                });
+                orc.ai = Some(Ai::Basic);
+                orc
+            },
+            "troll" => {
+                let mut troll = Object::new(x, y, 'T', "troll", DARKER_GREEN, true);
+                troll.figher = Some(Fighter{
+                    max_hp: 30,
+                    hp: 30,
+                    defense: 2,
+                    power: 8,
+                    xp: 100,
+                    on_death: DeathCallback::Monster,
+                });
+                troll.ai = Some(Ai::Basic);
+                troll
+            },
+            _ => unreachable!(),
         };
 
         monster.alive = true;
         objects.push(monster);
     }
 
-    let num_items = rand::thread_rng().gen_range(0, MAX_ROOM_ITEMS + 1);
+    let max_items = from_dungeon_level(
+        &[
+            Transition { level: 1, value: 1 },
+            Transition { level: 4, value: 2 },
+        ],
+        level,
+    );
+    let item_chances = &mut [
+        Weighted {
+            weight: 35,
+            item: Item::Heal,
+        },
+        Weighted {
+            weight: from_dungeon_level(
+                        &[Transition {
+                            level: 4,
+                            value: 25,
+                        }],
+                        level,
+                    ),
+            item: Item::Lightning,
+        },
+        Weighted {
+            weight: from_dungeon_level(
+                        &[Transition {
+                            level: 6,
+                            value: 25,
+                        }],
+                        level,
+                    ),
+            item: Item::Fireball,
+        },
+        Weighted {
+            weight: from_dungeon_level(
+                        &[Transition {
+                            level: 2,
+                            value: 10,
+                        }],
+                        level,
+                    ),
+            item: Item::Confuse,
+        },
+    ];
+    let item_choice = WeightedChoice::new(item_chances);
+    let num_items = rand::thread_rng().gen_range(0, max_items+1);
 
     for _ in 0..num_items {
         let x = rand::thread_rng().gen_range(room.x1 + 1, room.x2);
         let y = rand::thread_rng().gen_range(room.y1 + 1, room.y2);
 
         if !is_blocked(x, y, map, objects) {
-            let dice = rand::random::<f32>();
-            let mut item = if dice < 0.7 {
-                let mut object = Object::new(x, y, '!', "healing potion", LIGHTEST_MAGENTA, false);
-                object.item = Some(Item::Heal);
-                object
-            } else if dice < 0.7 + 0.1 {
-                let mut object = Object::new(
-                    x,
-                    y,
-                    '#',
-                    "scroll of lighting bolt",
-                    LIGHT_YELLOW,
-                    false,
-                );
-                object.item = Some(Item::Lightning);
-                object
-            } else if dice < 0.7 + 0.1 + 0.1 {
-                let mut object: Object = Object::new(
-                    x,
-                    y,
-                    '#',
-                    "scroll of fireball",
-                    LIGHT_YELLOW,
-                    false,
-                );
-                object.item = Some(Item::Fireball);
-                object
-            } else {
-                let mut object = Object::new(
-                    x,
-                    y,
-                    '#',
-                    "scroll of confusion",
-                    LIGHT_YELLOW,
-                    false
-                );
-                object.item = Some(Item::Confuse);
-                object
+            let mut item = match item_choice.ind_sample(&mut rand::thread_rng()) {
+                Item::Heal => {
+                    let mut object = Object::new(x, y, '!', "healing potion", LIGHTEST_MAGENTA, false);
+                    object.item = Some(Item::Heal);
+                    object
+                },
+                Item::Lightning => {
+                    let mut object = Object::new(
+                        x,
+                        y,
+                        '#',
+                        "scroll of lighting bolt",
+                        LIGHT_YELLOW,
+                        false,
+                    );
+                    object.item = Some(Item::Lightning);
+                    object
+                },
+                Item::Fireball => {
+                    let mut object: Object = Object::new(
+                        x,
+                        y,
+                        '#',
+                        "scroll of fireball",
+                        LIGHT_YELLOW,
+                        false,
+                    );
+                    object.item = Some(Item::Fireball);
+                    object
+                },
+                Item::Confuse => {
+                    let mut object = Object::new(
+                        x,
+                        y,
+                        '#',
+                        "scroll of confusion",
+                        LIGHT_YELLOW,
+                        false
+                    );
+                    object.item = Some(Item::Confuse);
+                    object
+                },
             };
             item.always_visible = true;
             objects.push(item);
@@ -664,6 +763,7 @@ fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
 
         let fighter = player.figher.as_mut().unwrap();
         let mut choice = None;
+        fighter.xp -= level_up_xp;
 
         while choice.is_none() {
             choice = menu(
@@ -677,7 +777,7 @@ fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
                 &mut tcod.root,
             );
         }
-        fighter.xp -= level_up_xp;
+
         match choice.unwrap() {
             0 => {
                 fighter.max_hp += 20;
@@ -697,11 +797,11 @@ fn level_up(tcod: &mut Tcod, game: &mut Game, objects: &mut [Object]) {
 fn next_level(tcod: &mut Tcod, game: &mut Game, objects: &mut Vec<Object>) {
     game.messages.add("You descend deeper into the dungeon...", WHITE);
     game.dungeon_level += 1;
-    game.map = make_map(objects);
+    game.map = make_map(objects, game.dungeon_level);
     initialize_fov(tcod, &game.map);
 }
 
-fn make_map(objects: &mut Vec<Object>) -> Map {
+fn make_map(objects: &mut Vec<Object>, level: u32) -> Map {
     let mut map = vec![vec![Tile::wall(); MAP_HEIGHT as usize]; MAP_WIDTH as usize];
     let mut rooms = vec![];
 
@@ -738,7 +838,7 @@ fn make_map(objects: &mut Vec<Object>) -> Map {
                     create_h_tunnel(prev_x, new_x, prev_y, &mut map);
                 }
 
-                place_objects(new_room, &map, objects);
+                place_objects(new_room, &map, objects, level);
             }
             
             rooms.push(new_room);
@@ -1111,9 +1211,7 @@ fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_recomput
     });
 
     for object in &to_draw {
-        if tcod.fov.is_in_fov(object.x, object.y) {
-            object.draw(&mut tcod.con);
-        }
+        object.draw(&mut tcod.con);
     }
 
     // BLIT CON TO ROOT
@@ -1137,7 +1235,7 @@ fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_recomput
         &mut tcod.panel, 
         (1, 1),
         HP_BAR_WIDTH, 
-        hp, 
+        hp.min(max_hp), 
         max_hp, 
         LIGHT_RED, 
         DARKER_RED
@@ -1150,7 +1248,7 @@ fn render_all(tcod: &mut Tcod, game: &mut Game, objects: &[Object], fov_recomput
         &mut tcod.panel,
         (1, 3),
         XP_BAR_WIDTH,
-        xp,
+        xp.min(level_up_xp),
         level_up_xp,
         LIGHT_GREEN,
         DARKER_GREEN
@@ -1222,17 +1320,17 @@ fn new_game(tcod: &mut Tcod) -> (Game, Vec<Object>) {
     player.alive = true;
     player.always_visible = true;
     player.figher = Some(Fighter {
-        max_hp: 30,
-        hp: 30,
-        defense: 2,
-        power: 5,
+        max_hp: 100,
+        hp: 100,
+        defense: 1,
+        power: 4,
         xp: 0,
         on_death: DeathCallback::Player,
     });
 
     let mut objects = vec![player];
     let mut game = Game {
-        map: make_map(&mut objects),
+        map: make_map(&mut objects, 1),
         messages: Messages::new(),
         inventory: vec![],
         dungeon_level: 1,
