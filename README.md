@@ -94,6 +94,15 @@ And there are also two smaller changes that come with it for convenience purpose
 - [`.cargo/config.toml`](.cargo/config.toml) sets `CFLAGS = "-std=gnu89"` so the bundled libtcod C sources still
   compile with modern GCC.
 
+**`cc` is pinned to 1.4.7 in `Cargo.lock`.** On Windows (MSVC), `tcod-sys` builds `tcod.dll` by passing
+`/link ... /DLL` to the compiler command it gets from the `cc` crate. Starting with `cc` 1.5.0, those `/link` flags are
+ignored, and the build fails with `LNK1181: cannot open input file 'SDL2.lib'`. If `cargo update` pushes `cc` again,
+restore the pin with:
+
+```bash
+cargo update -p cc --precise 1.4.7
+```
+
 ## Project structure
 
 ```
