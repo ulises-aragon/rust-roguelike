@@ -40,6 +40,9 @@
 //! * Compression utilities
 //!
 
+// Vendored crate: silence its lint output in our builds.
+#![allow(warnings)]
+
 #[macro_use] extern crate bitflags;
 #[macro_use] extern crate lazy_static;
 #[cfg(feature = "rustc-serialize")] extern crate rustc_serialize;

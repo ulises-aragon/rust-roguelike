@@ -2,4 +2,4 @@
 /.git
 /.cargo
 /savegame
-*Zone.Identifier
+*.Identifier
